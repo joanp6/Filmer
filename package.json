@@ -1,0 +1,35 @@
+{
+  "name": "filmer",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "dev:worker": "wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "typecheck": "tsc -b"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/joanp6/filmer.git"
+  },
+  "bugs": {
+    "url": "https://github.com/joanp6/filmer/issues"
+  },
+  "homepage": "https://github.com/joanp6/filmer#readme",
+  "dependencies": {
+    "framer-motion": "^11.18.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261108.1",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "wrangler": "^4.158.0"
+  },
+  "private": true,
+  "type": "module"
+}
