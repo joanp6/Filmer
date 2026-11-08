@@ -23,6 +23,7 @@ export class Room extends DurableObject<Env> {
   votes: Record<string, Record<number, Vote>> = {};
   matches: { movieId: number; at: number }[] = [];
   generating = false;
+  lastError: string | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -193,8 +194,10 @@ export class Room extends DurableObject<Env> {
       this.meta.nextPage = batch.nextPage;
       this.meta.exhausted = batch.exhausted;
       await this.ctx.storage.put({ meta: this.meta, deck: this.deck, movies: this.movies });
+      this.lastError = null;
     } catch (e) {
       console.error("refill", e);
+      this.lastError = (e as Error).message || "Error desconocido";
     } finally {
       this.generating = false;
       this.broadcast({
@@ -204,6 +207,7 @@ export class Room extends DurableObject<Env> {
         generating: false,
         exhausted: !!this.meta?.exhausted,
         filters: this.meta!.filters,
+        error: this.lastError,
       });
     }
   }
@@ -231,6 +235,7 @@ export class Room extends DurableObject<Env> {
       matches: this.matches,
       generating: this.generating,
       exhausted: this.meta!.exhausted,
+      error: this.lastError,
     };
   }
 

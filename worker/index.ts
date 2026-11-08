@@ -22,6 +22,16 @@ function newCode() {
 async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, "");
 
+  if (path === "/health") {
+    const token = env.TMDB_TOKEN || "";
+    const kind = !token ? "falta" : token === "mock" ? "mock" : token.startsWith("eyJ") ? "read_access_token" : `clave_corta_${token.length}_caracteres`;
+    try {
+      const r = await fetch("https://api.themoviedb.org/3/configuration", { headers: { Authorization: `Bearer ${token}`, accept: "application/json" } });
+      return json({ tmdb: r.ok ? "ok" : `error ${r.status}`, token: kind });
+    } catch (e) {
+      return json({ tmdb: `sin conexión: ${(e as Error).message}`, token: kind });
+    }
+  }
   if (path === "/providers") return json(await providers(env), { cache: 86400 });
   if (path === "/genres") return json(await genres(env), { cache: 86400 });
 
@@ -78,7 +88,7 @@ export default {
         return await api(req, env, url);
       } catch (e) {
         console.error(e);
-        return json({ error: "Error hablando con TMDB" }, { status: 502 });
+        return json({ error: `Error hablando con TMDB: ${(e as Error).message}` }, { status: 502 });
       }
     }
     return env.ASSETS.fetch(req);

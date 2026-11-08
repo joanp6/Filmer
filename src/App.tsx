@@ -261,6 +261,10 @@ function RoomView({ code, me, onLeave }: { code: string; me: Me; onLeave: (msg?:
               search ? (
                 search.loading ? <p>Buscando…</p> : <><p>No hay más resultados con esta búsqueda.</p><button className="btn btn-ghost" onClick={() => setSearch(null)}>Volver al lote</button></>
               ) : state.generating ? (
+                <p>Preparando el lote…</p>
+              ) : state.error ? (
+                <><p>No se han podido cargar las pelis de TMDB ({state.error}).</p><button className="btn btn-ghost" onClick={() => send({ type: "more" })}>Reintentar</button></>
+              ) : false ? (
                 <p>Preparando el siguiente lote…</p>
               ) : state.exhausted ? (
                 <><p>Ya habéis visto todas las pelis con estos filtros.</p><button className="btn btn-ghost" onClick={() => setSheet("filters")}>Cambiar filtros</button></>

@@ -61,6 +61,7 @@ export interface RoomState {
   matches: { movieId: number; at: number }[];
   generating: boolean;
   exhausted: boolean;
+  error?: string | null;
 }
 
 // Cliente -> servidor
@@ -81,7 +82,7 @@ export type ServerMsg =
   | { type: "match"; movieId: number; at: number }
   | { type: "unmatch"; movieId: number }
   | { type: "members"; members: Member[] }
-  | { type: "deck"; deck: number[]; movies: Record<number, Movie>; generating: boolean; exhausted: boolean; filters: Filters }
+  | { type: "deck"; deck: number[]; movies: Record<number, Movie>; generating: boolean; exhausted: boolean; filters: Filters; error?: string | null }
   | { type: "generating"; generating: boolean }
   | { type: "error"; code: "notfound" | "full" | "bad"; message: string }
   | { type: "pong" };

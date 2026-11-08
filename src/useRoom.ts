@@ -44,7 +44,7 @@ export function useRoom(code: string, me: Me) {
         case "members":
           return { ...s, members: msg.members };
         case "deck":
-          return { ...s, deck: msg.deck, movies: { ...s.movies, ...msg.movies }, generating: msg.generating, exhausted: msg.exhausted, filters: msg.filters };
+          return { ...s, deck: msg.deck, movies: { ...s.movies, ...msg.movies }, generating: msg.generating, exhausted: msg.exhausted, filters: msg.filters, error: msg.error };
         case "generating":
           return { ...s, generating: msg.generating };
         default:
