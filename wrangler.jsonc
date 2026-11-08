@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "filmer",
+  "account_id": "ad39b0ed2f28f34d727f2bb5db38ebbd",
   "main": "worker/index.ts",
   "compatibility_date": "2025-10-01",
   "workers_dev": true,
