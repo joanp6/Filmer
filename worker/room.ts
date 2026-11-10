@@ -6,7 +6,8 @@ interface Meta {
   code: string;
   filters: Filters;
   seed: number;
-  nextPage: number;
+  nextPage?: number; // (salas antiguas)
+  usedPages?: number[];
   exhausted: boolean;
   createdAt: number;
   lastActive?: number;
@@ -61,7 +62,7 @@ export class Room extends DurableObject<Env> {
       if (this.meta) return new Response("exists", { status: 409 });
       const { code, filters } = (await req.json()) as { code: string; filters: Filters };
       const now = Date.now();
-      this.meta = { code, filters, seed: Math.floor(Math.random() * 2 ** 31), nextPage: 1, exhausted: false, createdAt: now, lastActive: now };
+      this.meta = { code, filters, seed: Math.floor(Math.random() * 2 ** 31), usedPages: [], exhausted: false, createdAt: now, lastActive: now };
       await this.ctx.storage.put("meta", this.meta);
       await this.ctx.storage.setAlarm(now + ROOM_TTL_MS);
       await this.refill(true);
@@ -162,7 +163,7 @@ export class Room extends DurableObject<Env> {
       case "filters": {
         if (this.generating) return;
         this.meta.filters = sanitizeFilters(msg.filters || {});
-        this.meta.nextPage = 1;
+        this.meta.usedPages = [];
         this.meta.exhausted = false;
         // Nos quedamos solo con las pelis votadas o con match; el resto del mazo se regenera.
         const keep = new Set<number>(this.matches.map((m) => m.movieId));
@@ -254,9 +255,9 @@ export class Room extends DurableObject<Env> {
     try {
       const exclude = new Set<number>(this.deck);
       for (const v of Object.values(this.votes)) for (const id of Object.keys(v)) exclude.add(Number(id));
-      const batch = await generateBatch(this.env, this.meta.filters, exclude, this.meta.nextPage, this.meta.seed);
+      const batch = await generateBatch(this.env, this.meta.filters, exclude, this.meta.usedPages || [], this.meta.seed);
       for (const m of batch.movies) { this.movies[m.id] = m; this.deck.push(m.id); }
-      this.meta.nextPage = batch.nextPage;
+      this.meta.usedPages = batch.usedPages;
       this.meta.exhausted = batch.exhausted || this.deck.length >= MAX_DECK;
       await this.ctx.storage.put({ meta: this.meta, deck: this.deck, movies: this.movies });
       this.lastError = null;

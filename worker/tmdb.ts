@@ -101,42 +101,48 @@ export function rng(seed: number) {
 
 const PAGES_PER_BATCH = 6;
 const BATCH_SIZE = 100;
+const PAGE_WINDOW = 15; // cada lote elige páginas al azar entre las ~300 mejor valoradas aún no usadas
+const ORDER_NOISE = 2; // cuánto azar meter en el orden (la nota ponderada va de ~6 a ~9)
 
-/** Genera un lote: las mejor valoradas primero, con mezcla dentro de cada tramo de 10. */
-export async function generateBatch(env: Env, filters: Filters, exclude: Set<number>, startPage: number, seed: number) {
+/**
+ * Genera un lote: cada sala elige páginas distintas al azar dentro de las mejor valoradas
+ * y las ordena con azar ponderado (las buenas tienden a salir antes, pero no siempre igual).
+ */
+export async function generateBatch(env: Env, filters: Filters, exclude: Set<number>, usedPages: number[], seed: number) {
   let minVotes = 150;
-  const first = await tmdb(env, "/discover/movie", discoverParams(filters, { sort_by: "vote_average.desc", "vote_count.gte": minVotes, page: 1 }));
+  const params = (page: number) => discoverParams(filters, { sort_by: "vote_average.desc", "vote_count.gte": minVotes, page });
+  const first = await tmdb(env, "/discover/movie", params(1));
   if (first.total_results < 60) minVotes = 15; // filtros muy estrictos: relajamos
-  const probe = minVotes === 150 ? first : await tmdb(env, "/discover/movie", discoverParams(filters, { sort_by: "vote_average.desc", "vote_count.gte": minVotes, page: 1 }));
+  const probe = minVotes === 150 ? first : await tmdb(env, "/discover/movie", params(1));
   const totalPages = Math.min(probe.total_pages || 0, 500);
 
+  const used = new Set(usedPages);
+  const rand = rng(seed + used.size * 7919 + 1);
   const pool: Movie[] = [];
   const seenHere = new Set<number>();
-  let page = Math.max(1, startPage);
-  let exhausted = false;
-  // Pedimos páginas hasta tener suficientes candidatas nuevas.
-  for (let i = 0; i < PAGES_PER_BATCH * 3 && pool.length < BATCH_SIZE * 1.15; i++, page++) {
-    if (page > totalPages) { exhausted = true; break; }
-    const data = page === 1 ? probe : await tmdb(env, "/discover/movie", discoverParams(filters, { sort_by: "vote_average.desc", "vote_count.gte": minVotes, page }));
+
+  // Pedimos páginas al azar hasta tener suficientes candidatas nuevas.
+  for (let i = 0; i < PAGES_PER_BATCH * 3 && pool.length < BATCH_SIZE * 1.15; i++) {
+    const window = Math.min(totalPages, used.size + PAGE_WINDOW);
+    const candidates: number[] = [];
+    for (let p = 1; p <= window; p++) if (!used.has(p)) candidates.push(p);
+    if (!candidates.length) break;
+    const page = candidates[Math.floor(rand() * candidates.length)];
+    used.add(page);
+    const data = page === 1 ? probe : await tmdb(env, "/discover/movie", params(page));
     for (const r of data.results || []) {
       if (!r.poster_path || exclude.has(r.id) || seenHere.has(r.id)) continue;
       seenHere.add(r.id);
       pool.push(toMovie(r));
     }
   }
-  if (page > totalPages) exhausted = true;
+  const exhausted = used.size >= totalPages;
 
-  pool.sort((a, b) => weighted(b) - weighted(a));
-  const picked = pool.slice(0, BATCH_SIZE);
-  const rand = rng(seed + startPage * 7919);
-  for (let start = 0; start < picked.length; start += 10) {
-    const end = Math.min(start + 10, picked.length);
-    for (let i = end - 1; i > start; i--) {
-      const j = start + Math.floor(rand() * (i - start + 1));
-      [picked[i], picked[j]] = [picked[j], picked[i]];
-    }
-  }
-  return { movies: picked, exhausted, nextPage: page };
+  // Orden con azar ponderado: nota ponderada + ruido aleatorio de la sala.
+  const keyed = pool.map((m) => ({ m, k: weighted(m) + rand() * ORDER_NOISE }));
+  keyed.sort((a, b) => b.k - a.k);
+  const picked = keyed.slice(0, BATCH_SIZE).map((x) => x.m);
+  return { movies: picked, exhausted, usedPages: [...used] };
 }
 
 export async function search(env: Env, q: SearchQuery) {
