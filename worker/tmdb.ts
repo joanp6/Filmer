@@ -166,7 +166,10 @@ export async function movieDetail(env: Env, id: number): Promise<MovieDetail> {
     cast: (r.credits?.cast || []).slice(0, 8).map((c: any) => ({ name: c.name, character: c.character || "", photo: c.profile_path || null })),
     directors: (r.credits?.crew || []).filter((c: any) => c.job === "Director").map((c: any) => c.name),
     trailer,
-    providers: (es?.flatrate || []).map((p: any) => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path || null })),
+    // Quitamos variantes duplicadas ("Netflix Standard with Ads", canales de Amazon…).
+    providers: (es?.flatrate || [])
+      .filter((p: any) => !/with ads|amazon channel|apple tv channel/i.test(p.provider_name || ""))
+      .map((p: any) => ({ id: p.provider_id, name: p.provider_name, logo: p.logo_path || null })),
     watchLink: es?.link || null,
     certification: cert,
   };
