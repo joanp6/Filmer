@@ -3,7 +3,7 @@ import type { ClientMsg, Movie, RoomState, ServerMsg } from "../shared/types";
 import type { Me } from "./lib";
 
 export type Conn = "connecting" | "open" | "closed";
-export interface RoomError { code: "notfound" | "full" | "bad"; message: string }
+export interface RoomError { code: "notfound" | "full" | "bad" | "slow"; message: string }
 
 /** Conexión en tiempo real con la sala (WebSocket al Durable Object), con reconexión automática. */
 export function useRoom(code: string, me: Me) {
@@ -11,6 +11,8 @@ export function useRoom(code: string, me: Me) {
   const [conn, setConn] = useState<Conn>("connecting");
   const [error, setError] = useState<RoomError | null>(null);
   const [match, setMatch] = useState<Movie | null>(null);
+  const [myId, setMyId] = useState<string | null>(null);
+  const myIdRef = useRef<string | null>(null);
   const ws = useRef<WebSocket | null>(null);
   const queue = useRef<string[]>([]);
   const stopped = useRef(false);
@@ -18,7 +20,12 @@ export function useRoom(code: string, me: Me) {
   stateRef.current = state;
 
   const apply = useCallback((msg: ServerMsg) => {
-    if (msg.type === "error") { setError({ code: msg.code, message: msg.message }); stopped.current = true; return; }
+    if (msg.type === "error") {
+      setError({ code: msg.code, message: msg.message });
+      if (msg.code !== "slow") stopped.current = true;
+      return;
+    }
+    if (msg.type === "welcome") { myIdRef.current = msg.you; setMyId(msg.you); return; }
     if (msg.type === "match") {
       const m = stateRef.current?.movies[msg.movieId];
       if (m) setMatch(m);
@@ -63,12 +70,13 @@ export function useRoom(code: string, me: Me) {
       if (stopped.current) return;
       setConn("connecting");
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      const q = new URLSearchParams({ userId: me.id, name: me.name, avatar: me.avatar });
-      const sock = new WebSocket(`${proto}://${location.host}/api/room/${code}/ws?${q}`);
+      const sock = new WebSocket(`${proto}://${location.host}/api/room/${code}/ws`);
       ws.current = sock;
       sock.onopen = () => {
         retry = 0;
         setConn("open");
+        // Primero nos identificamos; el secreto va dentro del mensaje, nunca en la URL.
+        sock.send(JSON.stringify({ type: "hello", secret: me.secret, name: me.name, avatar: me.avatar }));
         for (const m of queue.current.splice(0)) sock.send(m);
         clearInterval(ping);
         ping = window.setInterval(() => sock.readyState === 1 && sock.send(JSON.stringify({ type: "ping" })), 25000);
@@ -102,7 +110,7 @@ export function useRoom(code: string, me: Me) {
       ws.current = null;
       s?.close();
     };
-  }, [code, me.id, me.name, me.avatar, apply]);
+  }, [code, me.secret, me.name, me.avatar, apply]);
 
   const send = useCallback((msg: ClientMsg) => {
     const data = JSON.stringify(msg);
@@ -112,24 +120,26 @@ export function useRoom(code: string, me: Me) {
   }, []);
 
   // Votamos de forma optimista para que la carta desaparezca sin esperar a la red.
-  const vote = useCallback((movie: Movie, v: "like" | "nope" | "seen", includeMovie = false) => {
-    setState((s) => s && {
+  const vote = useCallback((movie: Movie, v: "like" | "nope" | "seen") => {
+    const me = myIdRef.current;
+    if (me) setState((s) => s && {
       ...s,
-      votes: { ...s.votes, [me.id]: { ...(s.votes[me.id] || {}), [movie.id]: v } },
+      votes: { ...s.votes, [me]: { ...(s.votes[me] || {}), [movie.id]: v } },
       movies: s.movies[movie.id] ? s.movies : { ...s.movies, [movie.id]: movie },
     });
-    send({ type: "vote", movieId: movie.id, vote: v, movie: includeMovie ? movie : undefined });
-  }, [me.id, send]);
+    send({ type: "vote", movieId: movie.id, vote: v });
+  }, [send]);
 
   const undo = useCallback((movieId: number) => {
-    setState((s) => {
+    const me = myIdRef.current;
+    if (me) setState((s) => {
       if (!s) return s;
-      const mine = { ...(s.votes[me.id] || {}) };
+      const mine = { ...(s.votes[me] || {}) };
       delete mine[movieId];
-      return { ...s, votes: { ...s.votes, [me.id]: mine } };
+      return { ...s, votes: { ...s.votes, [me]: mine } };
     });
     send({ type: "undo", movieId });
-  }, [me.id, send]);
+  }, [send]);
 
-  return { state, conn, error, match, clearMatch: () => setMatch(null), send, vote, undo };
+  return { state, conn, error, match, myId, clearMatch: () => setMatch(null), send, vote, undo };
 }

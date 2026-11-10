@@ -60,18 +60,26 @@ export const api = {
 
 // ---------- identidad anónima del dispositivo ----------
 
-export interface Me { id: string; name: string; avatar: string }
+// `secret` nunca sale del móvil salvo hacia la sala; los demás solo ven un ID derivado de él.
+export interface Me { id: string; secret: string; name: string; avatar: string }
 export const AVATARS = ["🍿", "🎬", "🦊", "🐼", "🐸", "🦄", "🐙", "🌵", "👽", "🤠", "🧛", "🦖"];
 
 function safeGet(key: string) { try { return localStorage.getItem(key); } catch { return null; } }
 function safeSet(key: string, v: string) { try { localStorage.setItem(key, v); } catch {} }
 function safeDel(key: string) { try { localStorage.removeItem(key); } catch {} }
 
+const newSecret = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, "0")).join("");
+
 export function loadMe(): Me | null {
-  try { const m = JSON.parse(safeGet("filmer:me") || "null"); return m?.id ? m : null; } catch { return null; }
+  try {
+    const m = JSON.parse(safeGet("filmer:me") || "null");
+    if (!m?.id) return null;
+    if (!m.secret) { m.secret = newSecret(); safeSet("filmer:me", JSON.stringify(m)); } // migración
+    return m;
+  } catch { return null; }
 }
 export function saveMe(name: string, avatar: string, prev?: Me | null): Me {
-  const me: Me = { id: prev?.id || crypto.randomUUID(), name: name.trim().slice(0, 24) || "Anónimo", avatar };
+  const me: Me = { id: prev?.id || crypto.randomUUID(), secret: prev?.secret || newSecret(), name: name.trim().slice(0, 24) || "Anónimo", avatar };
   safeSet("filmer:me", JSON.stringify(me));
   return me;
 }

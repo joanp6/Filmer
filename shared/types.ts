@@ -66,7 +66,8 @@ export interface RoomState {
 
 // Cliente -> servidor
 export type ClientMsg =
-  | { type: "vote"; movieId: number; vote: Vote; movie?: Movie }
+  | { type: "hello"; secret: string; name: string; avatar: string }
+  | { type: "vote"; movieId: number; vote: Vote }
   | { type: "undo"; movieId: number }
   | { type: "filters"; filters: Filters }
   | { type: "reset" }
@@ -75,6 +76,7 @@ export type ClientMsg =
 
 // Servidor -> cliente
 export type ServerMsg =
+  | { type: "welcome"; you: string }
   | { type: "state"; state: RoomState }
   | { type: "vote"; userId: string; movieId: number; vote: Vote; movie?: Movie }
   | { type: "unvote"; userId: string; movieId: number }
@@ -84,7 +86,7 @@ export type ServerMsg =
   | { type: "members"; members: Member[] }
   | { type: "deck"; deck: number[]; movies: Record<number, Movie>; generating: boolean; exhausted: boolean; filters: Filters; error?: string | null }
   | { type: "generating"; generating: boolean }
-  | { type: "error"; code: "notfound" | "full" | "bad"; message: string }
+  | { type: "error"; code: "notfound" | "full" | "bad" | "slow"; message: string }
   | { type: "pong" };
 
 export const DEFAULT_FILTERS: Filters = {

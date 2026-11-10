@@ -80,7 +80,7 @@ select { min-height: 44px; padding: 0 0.75rem; border-radius: 12px; border: 1px 
 .avatar[aria-checked="true"] { border-color: var(--popcorn); background: rgba(245, 197, 66, 0.15); }
 .home-actions { display: grid; gap: 0.75rem; }
 .join { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; }
-.code-input { text-transform: uppercase; letter-spacing: 0.3em; font-weight: 700; font-family: var(--display); font-size: 1.4rem; }
+.code-input { text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; font-family: var(--display); font-size: 1.4rem; }
 .home-foot { margin-top: auto; font-size: 0.75rem; color: var(--muted); }
 .banner { background: rgba(245, 197, 66, 0.14); border-left: 3px solid var(--popcorn); padding: 0.75rem 1rem; border-radius: 8px; margin: 0; }
 .error { color: #ffb3b7; margin: 0; }
@@ -98,7 +98,7 @@ select { min-height: 44px; padding: 0 0.75rem; border-radius: 12px; border: 1px 
   mask: radial-gradient(circle 6px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 6px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
 }
 .ticket-label { font-size: 0.65rem; font-weight: 700; opacity: 0.7; }
-.room-code strong { font-family: var(--display); font-size: 1.35rem; letter-spacing: 0.12em; }
+.room-code strong { font-family: var(--display); font-size: 1.3rem; letter-spacing: 0.08em; }
 .presence { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .who { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); background: none; border: 0; padding: 0; text-align: left; }
 .who.on { color: var(--text); }
@@ -225,7 +225,7 @@ fieldset .chips + .input { margin-top: 0.5rem; }
 
 /* ---------- compartir ---------- */
 .share { display: grid; gap: 0.75rem; justify-items: center; text-align: center; }
-.share-code { font-family: var(--display); font-weight: 900; font-size: 5rem; letter-spacing: 0.15em; line-height: 1; margin: 0.5rem 0 0; color: var(--popcorn); }
+.share-code { font-family: var(--display); font-weight: 900; font-size: clamp(3rem, 15vw, 4.5rem); letter-spacing: 0.12em; line-height: 1; margin: 0.5rem 0 0; color: var(--popcorn); }
 
 /* ---------- match: la entrada de cine ---------- */
 .match-scrim { position: fixed; inset: 0; z-index: 30; background: rgba(15, 3, 8, 0.88); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; padding: 1.5rem; }

@@ -8,13 +8,13 @@ import {
 import { DetailSheet, FilterForm, PeoplePicker, Sheet } from "./Sheets";
 import { useRoom } from "./useRoom";
 
-const codeFromUrl = () => (new URLSearchParams(location.search).get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
+const codeFromUrl = () => (new URLSearchParams(location.search).get("sala") || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 
 export default function App() {
   const [me, setMe] = useState<Me | null>(loadMe);
   const [room, setRoom] = useState<string | null>(() => {
     const c = codeFromUrl();
-    return c.length === 4 ? c : null;
+    return c.length === 6 ? c : null;
   });
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -63,7 +63,7 @@ function Home({ me, setMe, pendingCode, onEnter, notice, clearNotice }: {
   const join = (c = code) => {
     clearNotice(); setErr(null);
     const clean = c.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (clean.length !== 4) { setErr("El código de sala tiene 4 caracteres."); return; }
+    if (clean.length !== 6) { setErr("El código de sala tiene 6 caracteres."); return; }
     if (!ensureMe()) return;
     onEnter(clean);
   };
@@ -103,7 +103,7 @@ function Home({ me, setMe, pendingCode, onEnter, notice, clearNotice }: {
             <input
               className="input code-input"
               value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))}
+              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6))}
               placeholder="Código"
               aria-label="Código de sala"
               autoCapitalize="characters"
@@ -125,7 +125,8 @@ function Home({ me, setMe, pendingCode, onEnter, notice, clearNotice }: {
 type Tab = "swipe" | "matches" | "history";
 
 function RoomView({ code, me, onLeave }: { code: string; me: Me; onLeave: (msg?: string) => void }) {
-  const { state, conn, error, match, clearMatch, send, vote, undo } = useRoom(code, me);
+  const { state, conn, error, match, myId, clearMatch, send, vote, undo } = useRoom(code, me);
+  const meId = myId || "";
   const [tab, setTab] = useState<Tab>("swipe");
   const [open, setOpen] = useState<Movie | null>(null);
   const [sheet, setSheet] = useState<null | "filters" | "search" | "share" | "reset">(null);
@@ -139,11 +140,12 @@ function RoomView({ code, me, onLeave }: { code: string; me: Me; onLeave: (msg?:
 
   useEffect(() => {
     if (error?.code === "notfound") onLeave(`No hay ninguna sala con el código ${code}. Revisa el código o crea una sala nueva.`);
+    if (error?.code === "bad") onLeave("No se ha podido entrar en la sala. Vuelve a intentarlo.");
     if (error?.code === "full") onLeave(`La sala ${code} ya tiene dos personas. Pide a tu compa un código nuevo.`);
   }, [error]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const partner = state?.members.find((m) => m.id !== me.id) || null;
-  const mine = state?.votes[me.id] || {};
+  const partner = state?.members.find((m) => m.id !== meId) || null;
+  const mine = state?.votes[meId] || {};
   const theirs = (partner && state?.votes[partner.id]) || {};
 
   // Cola del mazo común: lo que tu compa ya quiere ver se adelanta (en una posición
@@ -183,7 +185,7 @@ function RoomView({ code, me, onLeave }: { code: string; me: Me; onLeave: (msg?:
   const onVote = useCallback((m: Movie, dir: Dir) => {
     pinned.current = null;
     const v = dir === 1 ? "like" : "nope";
-    vote(m, v, !!search);
+    vote(m, v);
     if (v === "like") pushHistory(m, code);
     setUndoStack((s) => [...s.slice(-19), { movie: m, search: !!search }]);
   }, [vote, search, code]);
@@ -197,14 +199,14 @@ function RoomView({ code, me, onLeave }: { code: string; me: Me; onLeave: (msg?:
     if (!last.search) pinned.current = last.movie.id;
   };
 
-  const onSeen = (m: Movie) => { vote(m, "seen", !!search); setUndoStack((s) => [...s.slice(-19), { movie: m, search: !!search }]); };
+  const onSeen = (m: Movie) => { vote(m, "seen"); setUndoStack((s) => [...s.slice(-19), { movie: m, search: !!search }]); };
 
   const pending = partner ? Object.keys(theirs).filter((id) => !mine[+id] && state?.movies[+id]).length : 0;
   const matches = state ? [...state.matches].sort((a, b) => b.at - a.at).map((x) => state.movies[x.movieId]).filter(Boolean) : [];
   const unseen = Math.max(0, matches.length - seenMatches);
   useEffect(() => { if (tab === "matches") setSeenMatches(matches.length); }, [tab, matches.length]);
 
-  if (!state) {
+  if (!state || !myId) {
     return (
       <main className="room loading-screen">
         <h1 className="logo small">Filmer</h1>

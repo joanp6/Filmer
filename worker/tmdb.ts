@@ -1,10 +1,14 @@
 import type { Filters, Movie, MovieDetail, SearchQuery } from "../shared/types";
 import { mockTmdb } from "./mock";
 
+interface RateLimiter { limit(o: { key: string }): Promise<{ success: boolean }> }
+
 export interface Env {
   ROOM: DurableObjectNamespace;
   ASSETS: Fetcher;
   TMDB_TOKEN?: string;
+  API_LIMITER?: RateLimiter;
+  ROOM_LIMITER?: RateLimiter;
 }
 
 const API = "https://api.themoviedb.org/3";
