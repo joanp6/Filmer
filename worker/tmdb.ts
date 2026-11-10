@@ -23,11 +23,16 @@ export async function tmdb<T = any>(env: Env, path: string, params: Record<strin
   if (hit && Date.now() - hit.at < TTL) return hit.data as T;
 
   let data: unknown;
-  if (!env.TMDB_TOKEN || env.TMDB_TOKEN === "mock") {
+  const token = (env.TMDB_TOKEN || "").trim();
+  if (!token || token === "mock") {
     data = mockTmdb(path, url.searchParams);
   } else {
-    const res = await fetch(key, {
-      headers: { Authorization: `Bearer ${env.TMDB_TOKEN}`, accept: "application/json" },
+    // Vale tanto el "API Read Access Token" (eyJ…, va en cabecera) como la clave corta v3 (va en la URL).
+    const bearer = token.startsWith("eyJ");
+    const target = new URL(key);
+    if (!bearer) target.searchParams.set("api_key", token);
+    const res = await fetch(target.toString(), {
+      headers: bearer ? { Authorization: `Bearer ${token}`, accept: "application/json" } : { accept: "application/json" },
     });
     if (!res.ok) throw new Error(`TMDB ${res.status} en ${path}`);
     data = await res.json();

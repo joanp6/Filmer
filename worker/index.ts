@@ -1,5 +1,5 @@
 import { DEFAULT_FILTERS, type Filters, type SearchQuery } from "../shared/types";
-import { genres, movieDetail, people, providers, search, type Env } from "./tmdb";
+import { genres, movieDetail, people, providers, search, tmdb, type Env } from "./tmdb";
 import { Room, sanitizeFilters } from "./room";
 
 export { Room };
@@ -23,13 +23,13 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   const path = url.pathname.replace(/^\/api/, "");
 
   if (path === "/health") {
-    const token = env.TMDB_TOKEN || "";
-    const kind = !token ? "falta" : token === "mock" ? "mock" : token.startsWith("eyJ") ? "read_access_token" : `clave_corta_${token.length}_caracteres`;
+    const token = (env.TMDB_TOKEN || "").trim();
+    const kind = !token ? "falta" : token === "mock" ? "mock" : token.startsWith("eyJ") ? "largo" : `corto_${token.length}`;
     try {
-      const r = await fetch("https://api.themoviedb.org/3/configuration", { headers: { Authorization: `Bearer ${token}`, accept: "application/json" } });
-      return json({ tmdb: r.ok ? "ok" : `error ${r.status}`, token: kind });
+      await tmdb(env, "/configuration");
+      return json({ tmdb: "ok", tipo: kind });
     } catch (e) {
-      return json({ tmdb: `sin conexión: ${(e as Error).message}`, token: kind });
+      return json({ tmdb: (e as Error).message, tipo: kind });
     }
   }
   if (path === "/providers") return json(await providers(env), { cache: 86400 });
